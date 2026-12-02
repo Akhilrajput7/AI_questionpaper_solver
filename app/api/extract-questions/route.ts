@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     console.error("Question extraction failed:", error);
     const message = error instanceof Error ? error.message : "Question extraction failed.";
     const isConfigurationError = message.includes("GROQ_API_KEY");
-    const isDocumentError = /scanned PDF has|PDF has no readable pages|no readable text was found|too large to process safely|more than 60 questions|document language/i.test(message);
+    const isDocumentError = /scanned PDF has|PDF has no readable pages|no readable text was found|too large to process safely|response was too large to complete|more than 60 questions|document language/i.test(message);
     return Response.json(
       { error: isConfigurationError || isDocumentError ? message : "Could not read and identify questions. Check the file and try again." },
       { status: isConfigurationError ? 503 : isDocumentError ? 422 : 500 },

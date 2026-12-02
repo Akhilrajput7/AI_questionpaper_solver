@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     const solutions: SolvedQuestion[] = data.solutions.map((item, index) => {
       if (!item || typeof item !== "object") throw new Error(`Solution ${index + 1} is invalid.`);
       const candidate = item as Record<string, unknown>;
-      return normalizeSolution(questions[index], candidate.answer, candidate.explanation);
+      return normalizeSolution(questions[index], candidate.answer, candidate.explanation, candidate.answerLengths);
     });
     const language: Language = normalizeLanguage(data.language);
     const pdf = await generateSolutionsPdf(solutions, language);

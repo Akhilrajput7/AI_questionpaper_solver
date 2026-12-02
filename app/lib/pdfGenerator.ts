@@ -45,7 +45,7 @@ export async function generateSolutionsPdf(solutions: SolvedQuestion[], language
         { style: [styles.subtitle, { textAlign: rtl ? "right" : "left" }] },
         labels.summary(solutions.length),
       ),
-      ...solutions.map(({ question, answer, explanation }) =>
+      ...solutions.map(({ question, answerLengths }) =>
         createElement(
           View,
           { key: question.id, style: styles.card },
@@ -54,10 +54,12 @@ export async function generateSolutionsPdf(solutions: SolvedQuestion[], language
           ...question.options.map((option, index) =>
             createElement(Text, { key: `${question.id}-option-${index}`, style: [styles.option, { textAlign: rtl ? "right" : "left" }] }, option),
           ),
-          createElement(Text, { style: [styles.label, { textAlign: rtl ? "right" : "left" }] }, labels.answer),
-          createElement(Text, { style: [styles.answer, { textAlign: rtl ? "right" : "left" }] }, answer),
-          createElement(Text, { style: [styles.label, { textAlign: rtl ? "right" : "left" }] }, labels.explanation),
-          createElement(Text, { style: { textAlign: rtl ? "right" : "left" } }, explanation),
+          ...(["short", "medium", "long"] as const).flatMap((length) => [
+            createElement(Text, { key: `${question.id}-${length}-title`, style: [styles.label, { textAlign: rtl ? "right" : "left" }] }, `${labels.answerLengths[length]} ${labels.answer}`),
+            createElement(Text, { key: `${question.id}-${length}-answer`, style: [styles.answer, { textAlign: rtl ? "right" : "left" }] }, answerLengths[length].answer),
+            createElement(Text, { key: `${question.id}-${length}-explanation-label`, style: [styles.label, { textAlign: rtl ? "right" : "left" }] }, labels.explanation),
+            createElement(Text, { key: `${question.id}-${length}-explanation`, style: { textAlign: rtl ? "right" : "left" } }, answerLengths[length].explanation),
+          ]),
         ),
       ),
       createElement(Text, { style: styles.footer, fixed: true }, labels.footer),

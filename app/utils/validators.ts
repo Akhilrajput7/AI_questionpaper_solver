@@ -1,4 +1,4 @@
-import type { Language, Question, QuestionCategory, SolvedQuestion } from "../lib/types";
+import type { AnswerLengths, AnswerVariant, Language, Question, QuestionCategory, SolvedQuestion } from "../lib/types";
 import { LANGUAGES, OCR_LANGUAGES } from "./language";
 
 export const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
@@ -112,19 +112,50 @@ export function normalizeSolution(
   question: Question,
   answer: unknown,
   explanation: unknown,
+  rawAnswerLengths?: unknown,
 ): SolvedQuestion {
-  if (
-    typeof answer !== "string" ||
-    typeof explanation !== "string" ||
-    answer.trim().length > 12_000 ||
-    explanation.trim().length > 12_000
-  ) {
-    throw new Error(`The AI response for question ${question.number} was invalid or too long.`);
+  const normalizeVariant = (raw: unknown): AnswerVariant => {
+    if (!raw || typeof raw !== "object") {
+      throw new Error(`The AI response for question ${question.number} was incomplete.`);
+    }
+    const candidate = raw as Record<string, unknown>;
+    if (
+      typeof candidate.answer !== "string" ||
+      typeof candidate.explanation !== "string" ||
+      candidate.answer.trim().length > 12_000 ||
+      candidate.explanation.trim().length > 12_000
+    ) {
+      throw new Error(`The AI response for question ${question.number} was invalid or too long.`);
+    }
+    const cleanAnswer = cleanString(candidate.answer, 12_000);
+    const cleanExplanation = cleanString(candidate.explanation, 12_000);
+    if (!cleanAnswer || !cleanExplanation) {
+      throw new Error(`The AI response for question ${question.number} was incomplete.`);
+    }
+    return { answer: cleanAnswer, explanation: cleanExplanation };
+  };
+
+  let answerLengths: AnswerLengths;
+  if (rawAnswerLengths === undefined) {
+    const legacy = normalizeVariant({ answer, explanation });
+    answerLengths = { short: legacy, medium: legacy, long: legacy };
+  } else {
+    if (!rawAnswerLengths || typeof rawAnswerLengths !== "object") {
+      throw new Error(`The AI response for question ${question.number} was incomplete.`);
+    }
+    const candidate = rawAnswerLengths as Record<string, unknown>;
+    answerLengths = {
+      short: normalizeVariant(candidate.short),
+      medium: normalizeVariant(candidate.medium),
+      long: normalizeVariant(candidate.long),
+    };
   }
-  const cleanAnswer = cleanString(answer, 12_000);
-  const cleanExplanation = cleanString(explanation, 12_000);
-  if (!cleanAnswer || !cleanExplanation) throw new Error(`The AI response for question ${question.number} was incomplete.`);
-  return { question, answer: cleanAnswer, explanation: cleanExplanation };
+  return {
+    question,
+    answer: answerLengths.medium.answer,
+    explanation: answerLengths.medium.explanation,
+    answerLengths,
+  };
 }
 
 export function isLanguage(value: unknown): value is Language {
