@@ -21,7 +21,13 @@ export default function QuestionCard({ item, language, onRegenerate, regeneratin
   async function copyAnswer() {
     setCopyError("");
     try {
-      await navigator.clipboard.writeText(`${labels.answer}:\n${item.answer}\n\n${labels.explanation}:\n${item.explanation}`);
+      const copiedText = (["short", "medium", "long"] as const)
+        .map((length) => {
+          const variant = item.answerLengths[length];
+          return `${labels.answerLengths[length]} ${labels.answer}:\n${variant.answer}\n\n${labels.explanation}:\n${variant.explanation}`;
+        })
+        .join("\n\n");
+      await navigator.clipboard.writeText(copiedText);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch (error) {
@@ -60,7 +66,7 @@ export default function QuestionCard({ item, language, onRegenerate, regeneratin
           </button>
         </div>
       </div>
-      <div className="grid gap-6 px-5 py-5 sm:px-6 sm:py-6 lg:grid-cols-2 lg:gap-8" dir={language === "Arabic" ? "rtl" : "auto"}>
+      <div className="grid gap-6 px-5 py-5 sm:px-6 sm:py-6 lg:grid-cols-[.8fr_1.2fr] lg:gap-8" dir={language === "Arabic" ? "rtl" : "auto"}>
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[.13em] text-slate-400">{labels.question}</p>
           <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-800">{question.text}</p>
@@ -73,11 +79,22 @@ export default function QuestionCard({ item, language, onRegenerate, regeneratin
           )}
         </div>
         <div className="border-t border-slate-100 pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-          <p className="text-[11px] font-bold uppercase tracking-[.13em] text-emerald-700">{labels.answer}</p>
-          <p className="mt-2 whitespace-pre-wrap text-sm font-semibold leading-7 text-slate-900">{item.answer}</p>
-          <div className="mt-5 rounded-xl border border-emerald-100 bg-emerald-50/60 p-4">
-            <p className="text-[11px] font-bold uppercase tracking-[.13em] text-emerald-800">{labels.explanation}</p>
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-700">{item.explanation}</p>
+          <div className="space-y-4">
+            {(["short", "medium", "long"] as const).map((length) => {
+              const variant = item.answerLengths[length];
+              return (
+                <section key={length} className="rounded-xl border border-emerald-100 bg-emerald-50/40 p-4">
+                  <h3 className="text-sm font-bold text-emerald-800">
+                    {labels.answerLengths[length]} {labels.answer}
+                  </h3>
+                  <p className="mt-2 whitespace-pre-wrap text-sm font-semibold leading-7 text-slate-900">{variant.answer}</p>
+                  <div className="mt-4 border-t border-emerald-100 pt-3">
+                    <p className="text-[11px] font-bold uppercase tracking-[.13em] text-emerald-800">{labels.explanation}</p>
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-700">{variant.explanation}</p>
+                  </div>
+                </section>
+              );
+            })}
           </div>
         </div>
       </div>

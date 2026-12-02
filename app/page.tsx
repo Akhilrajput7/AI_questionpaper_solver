@@ -3,8 +3,6 @@
 import { useState } from "react";
 import {
   ArrowDown,
-  ArrowRight,
-  BookOpenCheck,
   CheckCircle2,
   FileText,
   Globe2,
@@ -20,6 +18,37 @@ import { OCR_LANGUAGES } from "./utils/language";
 import { isLanguage } from "./utils/validators";
 
 type Status = "idle" | "extracting" | "solving" | "done";
+
+async function readApiResponse(response: Response): Promise<Record<string, unknown>> {
+  let data: unknown;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error("The server returned an invalid response. Please retry.");
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("The server returned an invalid response. Please retry.");
+  }
+  return data as Record<string, unknown>;
+}
+
+function isSolvedQuestion(value: unknown): value is SolvedQuestion {
+  if (!value || typeof value !== "object") return false;
+  const solution = value as Record<string, unknown>;
+  if (!solution.question || typeof solution.question !== "object") return false;
+  const question = solution.question as Record<string, unknown>;
+  if (typeof question.id !== "string" || !solution.answerLengths || typeof solution.answerLengths !== "object") {
+    return false;
+  }
+  const answerLengths = solution.answerLengths as Record<string, unknown>;
+  return (["short", "medium", "long"] as const).every((length) => {
+    const variant = answerLengths[length];
+    if (!variant || typeof variant !== "object") return false;
+    const answer = variant as Record<string, unknown>;
+    return typeof answer.answer === "string" && answer.answer.trim().length > 0
+      && typeof answer.explanation === "string" && answer.explanation.trim().length > 0;
+  });
+}
 
 export default function Home() {
   const [status, setStatus] = useState<Status>("idle");
@@ -42,9 +71,14 @@ export default function Home() {
       form.append("file", file);
       form.append("sourceLanguage", sourceLanguage);
       const extraction = await fetch("/api/extract-questions", { method: "POST", body: form });
-      const extractionData = await extraction.json();
-      if (!extraction.ok) throw new Error(extractionData.error || "Could not read this document.");
+      const extractionData = await readApiResponse(extraction);
+      if (!extraction.ok) {
+        throw new Error(typeof extractionData.error === "string" ? extractionData.error : "Could not read this document.");
+      }
       if (!isLanguage(extractionData.language)) throw new Error("Could not detect the paper language.");
+      if (!Array.isArray(extractionData.questions) || extractionData.questions.length === 0) {
+        throw new Error("No questions were returned from this document.");
+      }
       const extracted: Question[] = extractionData.questions;
       const detectedLanguage = extractionData.language;
       setLanguage(detectedLanguage);
@@ -56,8 +90,18 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ questions: extracted, language: detectedLanguage }),
       });
-      const solvingData = await solving.json();
-      if (!solving.ok) throw new Error(solvingData.error || "Could not generate solutions.");
+      const solvingData = await readApiResponse(solving);
+      if (!solving.ok) {
+        throw new Error(typeof solvingData.error === "string" ? solvingData.error : "Could not generate solutions.");
+      }
+      if (
+        !Array.isArray(solvingData.solutions) ||
+        solvingData.solutions.length !== extracted.length ||
+        !solvingData.solutions.every((solution, index) =>
+          isSolvedQuestion(solution) && solution.question.id === extracted[index].id)
+      ) {
+        throw new Error("The server returned incomplete solutions. Please retry.");
+      }
       setSolutions(solvingData.solutions);
       setStatus("done");
     } catch (reason) {
@@ -76,11 +120,17 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: item.question, language }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Could not regenerate this answer.");
+      const data = await readApiResponse(response);
+      if (!response.ok) {
+        throw new Error(typeof data.error === "string" ? data.error : "Could not regenerate this answer.");
+      }
+      const regeneratedSolution = data.solution;
+      if (!isSolvedQuestion(regeneratedSolution) || regeneratedSolution.question.id !== item.question.id) {
+        throw new Error("The server returned an incomplete answer. Please retry.");
+      }
       setSolutions((current) =>
         current.map((solution) =>
-          solution.question.id === item.question.id ? data.solution : solution,
+          solution.question.id === item.question.id ? regeneratedSolution : solution,
         ),
       );
     } catch (reason) {
@@ -202,42 +252,11 @@ export default function Home() {
           </div>
         </section>
       )}
-
-      {/* {status !== "done" && (
-        <section className="border-y border-slate-200/70 bg-white py-12" id="how-it-works">
-          <div className="mx-auto max-w-7xl px-5 sm:px-8">
-            <div className="mb-8 text-center">
-              <p className="text-xs font-bold uppercase tracking-[.14em] text-indigo-600">How it works</p>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight">From paper to understanding in three steps</h2>
-            </div>
-            <div className="grid gap-4 md:grid-cols-3">
-              {[
-                { icon: Upload, number: "01", title: "Upload your paper", copy: "Add a PDF or a clear image of your questions." },
-                { icon: Sparkles, number: "02", title: "Let AI work it out", copy: "Questions are recognized and answered with explanations." },
-                { icon: BookOpenCheck, number: "03", title: "Learn at your pace", copy: "Copy individual answers or download the complete guide." },
-              ].map(({ icon: Icon, number, title, copy }) => (
-                <div key={number} className="rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
-                  <div className="flex items-center justify-between">
-                    <span className="grid size-10 place-items-center rounded-xl bg-indigo-100 text-indigo-700"><Icon size={19} /></span>
-                    <span className="text-xs font-bold tracking-widest text-slate-300">{number}</span>
-                  </div>
-                  <h3 className="mt-4 font-bold">{title}</h3>
-                  <p className="mt-1 text-sm leading-6 text-slate-500">{copy}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      )} */}
       {questions.length > 0 && status !== "done" && (
         <section className="mx-auto max-w-7xl px-5 pb-10 text-center sm:px-8" aria-live="polite">
           <p className="text-sm text-slate-500">Identified {questions.length} questions. Preparing explanations…</p>
         </section>
       )}
-      <footer className="mx-auto flex max-w-7xl items-center justify-between px-5 py-6 text-xs text-slate-400 sm:px-8">
-        <span>Made for curious minds.</span>
-        <a href="#top" className="inline-flex items-center gap-1 hover:text-slate-600">Back to start <ArrowRight size={13} /></a>
-      </footer>
     </main>
   );
 }

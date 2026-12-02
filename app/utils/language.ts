@@ -37,6 +37,7 @@ export const LANGUAGE_LABELS: Record<
     question: string;
     answer: string;
     explanation: string;
+    answerLengths: { short: string; medium: string; long: string };
     title: string;
     footer: string;
     summary: (count: number) => string;
@@ -47,6 +48,7 @@ export const LANGUAGE_LABELS: Record<
     question: "Question",
     answer: "Answer",
     explanation: "Explanation",
+    answerLengths: { short: "Short", medium: "Medium", long: "Long" },
     title: "Question Paper Solutions",
     footer: "Generated with SolveWise · Review solutions as part of your learning",
     summary: (count) => `${count} questions · answers in English`,
@@ -56,6 +58,7 @@ export const LANGUAGE_LABELS: Record<
     question: "प्रश्न",
     answer: "उत्तर",
     explanation: "व्याख्या",
+    answerLengths: { short: "संक्षिप्त", medium: "मध्यम", long: "विस्तृत" },
     title: "प्रश्नपत्र के समाधान",
     footer: "SolveWise द्वारा तैयार · समाधानों को सीखने के लिए देखें",
     summary: (count) => `${count} प्रश्न · उत्तर हिंदी में`,
@@ -65,6 +68,7 @@ export const LANGUAGE_LABELS: Record<
     question: "السؤال",
     answer: "الإجابة",
     explanation: "الشرح",
+    answerLengths: { short: "قصير", medium: "متوسط", long: "مفصل" },
     title: "حلول ورقة الأسئلة",
     footer: "تم الإنشاء باستخدام SolveWise · راجع الحلول للتعلم",
     summary: (count) => `${count} سؤال · الإجابات باللغة العربية`,
@@ -74,6 +78,7 @@ export const LANGUAGE_LABELS: Record<
     question: "Pregunta",
     answer: "Respuesta",
     explanation: "Explicación",
+    answerLengths: { short: "Breve", medium: "Mediana", long: "Detallada" },
     title: "Soluciones del examen",
     footer: "Generado con SolveWise · Revisa las soluciones para aprender",
     summary: (count) => `${count} preguntas · respuestas en español`,
@@ -83,6 +88,7 @@ export const LANGUAGE_LABELS: Record<
     question: "Question",
     answer: "Réponse",
     explanation: "Explication",
+    answerLengths: { short: "Courte", medium: "Moyenne", long: "Détaillée" },
     title: "Solutions du sujet",
     footer: "Généré avec SolveWise · Consultez les solutions pour apprendre",
     summary: (count) => `${count} questions · réponses en français`,
@@ -92,6 +98,7 @@ export const LANGUAGE_LABELS: Record<
     question: "Frage",
     answer: "Antwort",
     explanation: "Erklärung",
+    answerLengths: { short: "Kurz", medium: "Mittel", long: "Ausführlich" },
     title: "Lösungen zum Aufgabenblatt",
     footer: "Erstellt mit SolveWise · Nutze die Lösungen zum Lernen",
     summary: (count) => `${count} Fragen · Antworten auf Deutsch`,
@@ -101,6 +108,7 @@ export const LANGUAGE_LABELS: Record<
     question: "Questão",
     answer: "Resposta",
     explanation: "Explicação",
+    answerLengths: { short: "Curta", medium: "Média", long: "Detalhada" },
     title: "Soluções da prova",
     footer: "Gerado com SolveWise · Consulte as soluções para aprender",
     summary: (count) => `${count} questões · respostas em português`,

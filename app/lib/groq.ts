@@ -4,6 +4,13 @@ import type { ChatCompletionMessageParam } from "groq-sdk/resources/chat/complet
 const model = process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 let client: Groq | undefined;
 
+export class GroqResponseTooLargeError extends Error {
+  constructor() {
+    super("The AI response was too large to complete. Please process fewer questions at a time.");
+    this.name = "GroqResponseTooLargeError";
+  }
+}
+
 function getClient(): Groq {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) throw new Error("The AI service is not configured. Add GROQ_API_KEY to the server environment.");
@@ -16,32 +23,25 @@ export async function groqChat(messages: ChatCompletionMessageParam[]): Promise<
     model,
     messages,
     temperature: 0.2,
-    max_tokens: 4_000,
+    max_tokens: 6_000,
     response_format: { type: "json_object" },
   });
 
-  const content = response.choices[0]?.message?.content;
+  const choice = response.choices[0];
+  if (choice?.finish_reason === "length") {
+    throw new GroqResponseTooLargeError();
+  }
+  const content = choice?.message?.content;
+  if (!content) throw new Error("Groq returned an empty response.");
 
-if (!content) {
-  throw new Error("Groq returned an empty response.");
-}
-
-console.log("Groq Raw Response:", content);
-
-try {
-  // Remove Markdown code fences if present
-  const cleanedContent = content
-    .replace(/```json/gi, "")
-    .replace(/```/g, "")
-    .trim();
-
-  const parsed = JSON.parse(cleanedContent);
-
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    throw new Error("The AI service returned invalid JSON. Please retry.");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("The AI service returned an invalid response.");
+  }
   return parsed as Record<string, unknown>;
-} catch (error) {
-  console.error("JSON Parsing Failed:", error);
-  console.error("Invalid AI Response:", content);
-
-  throw new Error("The AI service returned an invalid response.");
-}
 }
